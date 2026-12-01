@@ -32,3 +32,24 @@ export function getGithubConfig() {
     redirectUri,
   };
 }
+
+export function getFacebookConfig() {
+  const appId = process.env.FACEBOOK_APP_ID;
+  const appSecret = process.env.FACEBOOK_APP_SECRET;
+  const graphVersion = process.env.FACEBOOK_GRAPH_VERSION;
+
+  if (
+    !appId ||
+    !appSecret ||
+    !graphVersion ||
+    !/^v\d+\.\d+$/.test(graphVersion)
+  ) {
+    throw new Error("Facebook 환경설정이 올바르지 않습니다.");
+  }
+
+  return {
+    appId,
+    appSecret,
+    graphVersion,
+  };
+}

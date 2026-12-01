@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { jsonParser } from "../../middleware/parsers.ts";
-import { check, signin, signup, socialSignin } from "./auth.controller.ts";
+import {
+  check,
+  signin,
+  signup,
+  socialSignin,
+  facebookChallenge,
+} from "./auth.controller.ts";
 
 export const authRouter = Router();
 
@@ -9,3 +15,4 @@ authRouter.post("/check", jsonParser, check);
 authRouter.get("/signin", jsonParser, signin);
 authRouter.post("/signup", jsonParser, signup);
 authRouter.post("/social-signin", jsonParser, socialSignin);
+authRouter.post("/facebook/challenge", facebookChallenge);

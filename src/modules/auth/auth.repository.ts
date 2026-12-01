@@ -117,3 +117,39 @@ export async function findOrCreateGithubUser(params: {
 
   return users[0];
 }
+
+export async function findOrCreateFacebookUser(profile: {
+  subject: string;
+  name: string | null;
+  imgUri: string | null;
+}): Promise<AuthUserRow> {
+  await connection.execute(
+    `
+    INSERT INTO user (
+      name, email, image_uri, password,
+      account_type, oauth_provider, oauth_subject
+    )
+    VALUES (?, NULL, ?, NULL, 'SOCIAL', 'facebook', ?)
+    ON DUPLICATE KEY UPDATE id = id
+    `,
+    [profile.name, profile.imgUri, profile.subject],
+  );
+
+  const [users] = await connection.execute<AuthUserRow[]>(
+    `
+    SELECT id, name, email, image_uri, account_type
+    FROM user
+    WHERE oauth_provider = 'facebook'
+      AND oauth_subject = ?
+    LIMIT 1
+    `,
+    [profile.subject],
+  );
+
+  const user = users[0];
+  if (!user) {
+    throw new Error("Facebook 회원을 조회하지 못했습니다.");
+  }
+
+  return user;
+}

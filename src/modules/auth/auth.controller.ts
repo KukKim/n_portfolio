@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
 import * as authService from "./auth.service.ts";
 import { signinWithGithub } from "./github.service.ts";
+import {
+  createFacebookChallenge,
+  signinWithFacebookLimited,
+  signinWithFacebookAccess,
+} from "./facebook.service.ts";
 
 import { AuthError } from "./auth.error.ts";
 
@@ -94,22 +99,26 @@ export async function signin(req: Request, res: Response) {
 export async function socialSignin(req: Request, res: Response) {
   const { code, codeVerifier, provider } = req.body;
   try {
-    if (
-      provider !== "github" ||
-      typeof code !== "string" ||
-      code.length === 0 ||
-      code.length > 512 ||
-      typeof codeVerifier !== "string" ||
-      !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)
-    ) {
-      return res.status(400).json({
-        success: false,
-        code: "INVALID_SOCIAL_SIGNIN_REQUEST",
-        message: "소셜 로그인 요청이 올바르지 않습니다.",
-      });
-    }
-
+    // if (typeof code !== "string" || code.length === 0 || code.length > 512) {
+    //   console.log("Invalid code: ", code);
+    //   return res.status(400).json({
+    //     success: false,
+    //     code: "INVALID_SOCIAL_SIGNIN_REQUEST",
+    //     message: "소셜 로그인 요청이 올바르지 않습니다.",
+    //   });
+    // }
+    console.log("provider: ", provider);
     if (provider === "github") {
+      if (
+        typeof codeVerifier !== "string" ||
+        !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)
+      ) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_SOCIAL_SIGNIN_REQUEST",
+          message: "소셜 로그인 요청이 올바르지 않습니다.",
+        });
+      }
       const user = await signinWithGithub({
         code,
         codeVerifier,
@@ -120,6 +129,25 @@ export async function socialSignin(req: Request, res: Response) {
         message: "SocialSignin successful",
         data: user,
       });
+    } else if (provider === "facebook") {
+      const { tokenType, challengeId, authenticationToken, accessToken } =
+        req.body;
+
+      if (tokenType === "access") {
+        const user = await signinWithFacebookAccess(accessToken);
+
+        return res.status(200).json({ success: true, data: user });
+      } else if (req.body.tokenType === "limited") {
+        const user = await signinWithFacebookLimited({
+          challengeId,
+          authenticationToken,
+        });
+
+        return res.status(200).json({
+          success: true,
+          data: user,
+        });
+      }
     } else {
       return res.status(400).json({
         success: false,
@@ -179,6 +207,24 @@ export async function signup(req: Request, res: Response) {
       success: false,
       code: "SERVER_ERROR",
       message: "Something went wrong",
+    });
+  }
+}
+
+export async function facebookChallenge(_req: Request, res: Response) {
+  try {
+    console.log("facebookChallenge called");
+    const data = await createFacebookChallenge();
+
+    return res
+      .set("Cache-Control", "no-store")
+      .status(201)
+      .json({ success: true, data });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      code: "FACEBOOK_CHALLENGE_CREATION_FAILED",
+      message: "Facebook 로그인을 준비하지 못했습니다.",
     });
   }
 }
