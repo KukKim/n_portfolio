@@ -6,7 +6,7 @@ import {
   signinWithFacebookLimited,
   signinWithFacebookAccess,
 } from "./facebook.service.ts";
-
+import { signinWithGoogle } from "./google.service.ts";
 import { AuthError } from "./auth.error.ts";
 
 export async function check(req: Request, res: Response) {
@@ -148,6 +148,28 @@ export async function socialSignin(req: Request, res: Response) {
           data: user,
         });
       }
+    } else if (provider === "google") {
+      const { idToken } = req.body;
+
+      if (
+        typeof idToken !== "string" ||
+        idToken.length === 0 ||
+        idToken.length > 16_384 ||
+        /\s/.test(idToken)
+      ) {
+        return res.status(400).json({
+          success: false,
+          code: "GOOGLE_ID_TOKEN_REQUIRED",
+          message: "유효한 형식의 Google ID Token이 필요합니다.",
+        });
+      }
+
+      const user = await signinWithGoogle(idToken);
+
+      return res.status(200).json({
+        success: true,
+        data: user,
+      });
     } else {
       return res.status(400).json({
         success: false,

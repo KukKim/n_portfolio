@@ -153,3 +153,41 @@ export async function findOrCreateFacebookUser(profile: {
 
   return user;
 }
+
+export async function findOrCreateGoogleUser(profile: {
+  subject: string;
+  name: string | null;
+  imgUri: string | null;
+}): Promise<AuthUserRow> {
+  const { subject, name, imgUri } = profile;
+
+  await connection.execute(
+    `
+    INSERT INTO user (
+      name, email, image_uri, password,
+      account_type, oauth_provider, oauth_subject
+    )
+    VALUES (?, NULL, ?, NULL, 'SOCIAL', 'google', ?)
+    ON DUPLICATE KEY UPDATE id = id
+    `,
+    [name, imgUri, subject],
+  );
+
+  const [users] = await connection.execute<AuthUserRow[]>(
+    `
+    SELECT id, name, email, image_uri, account_type
+    FROM user
+    WHERE oauth_provider = 'google'
+      AND oauth_subject = ?
+    LIMIT 1
+    `,
+    [subject],
+  );
+
+  const user = users[0];
+  if (!user) {
+    throw new Error("Google 회원을 조회하지 못했습니다.");
+  }
+
+  return user;
+}
