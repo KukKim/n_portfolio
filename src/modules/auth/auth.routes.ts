@@ -5,7 +5,7 @@ import {
   signin,
   signup,
   socialSignin,
-  facebookChallenge,
+  challenge,
 } from "./auth.controller.ts";
 
 export const authRouter = Router();
@@ -15,4 +15,4 @@ authRouter.post("/check", jsonParser, check);
 authRouter.get("/signin", jsonParser, signin);
 authRouter.post("/signup", jsonParser, signup);
 authRouter.post("/social-signin", jsonParser, socialSignin);
-authRouter.post("/facebook/challenge", facebookChallenge);
+authRouter.post("/challenge", jsonParser, challenge);

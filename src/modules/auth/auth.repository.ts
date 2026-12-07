@@ -191,3 +191,26 @@ export async function findOrCreateGoogleUser(profile: {
 
   return user;
 }
+
+export async function findOrCreateAppleUser(
+  subject: string,
+): Promise<AuthUserRow> {
+  await connection.execute(
+    `INSERT INTO user
+       (name, email, image_uri, password, account_type, oauth_provider, oauth_subject)
+     VALUES (NULL, NULL, NULL, NULL, 'SOCIAL', 'apple', ?)
+     ON DUPLICATE KEY UPDATE id = id`,
+    [subject],
+  );
+
+  const [users] = await connection.execute<AuthUserRow[]>(
+    `SELECT id, name, email, image_uri, account_type
+     FROM user
+     WHERE oauth_provider = 'apple' AND oauth_subject = ?
+     LIMIT 1`,
+    [subject],
+  );
+
+  if (!users[0]) throw new Error("Apple 회원을 조회하지 못했습니다.");
+  return users[0];
+}

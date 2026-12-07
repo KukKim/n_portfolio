@@ -8,6 +8,7 @@ import {
   findOrCreateFacebookUser,
   updateUserSignin,
 } from "./auth.repository.ts";
+import { hashNonce, consumeOAuthChallenge } from "./challenge.service.ts";
 
 type FacebookDebugResponse = {
   data?: {
@@ -26,49 +27,45 @@ type FacebookMeResponse = {
   picture?: { data?: { url?: string } };
 };
 
-function hashNonce(nonce: string) {
-  return crypto.createHash("sha256").update(nonce).digest("hex");
-}
+// export async function createFacebookChallenge() {
+//   const challengeId = crypto.randomBytes(32).toString("hex");
+//   const nonce = crypto.randomBytes(32).toString("hex");
 
-export async function createFacebookChallenge() {
-  const challengeId = crypto.randomBytes(32).toString("hex");
-  const nonce = crypto.randomBytes(32).toString("hex");
+//   // 유효 시간은 5분
+//   await connection.execute(
+//     `
+//     INSERT INTO oauth_login_challenge
+//       (id, nonce_hash, expires_at)
+//     VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))
+//     `,
+//     [challengeId, hashNonce(nonce)],
+//   );
 
-  // 유효 시간은 5분
-  await connection.execute(
-    `
-    INSERT INTO oauth_login_challenge
-      (id, nonce_hash, expires_at)
-    VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))
-    `,
-    [challengeId, hashNonce(nonce)],
-  );
+//   return { challengeId, nonce };
+// }
 
-  return { challengeId, nonce };
-}
+// export async function consumeFacebookChallenge(
+//   challengeId: string,
+//   nonce: string,
+// ) {
+//   const [result] = await connection.execute<ResultSetHeader>(
+//     `
+//     DELETE FROM oauth_login_challenge
+//     WHERE id = ?
+//       AND nonce_hash = ?
+//       AND expires_at > NOW()
+//     `,
+//     [challengeId, hashNonce(nonce)],
+//   );
 
-export async function consumeFacebookChallenge(
-  challengeId: string,
-  nonce: string,
-) {
-  const [result] = await connection.execute<ResultSetHeader>(
-    `
-    DELETE FROM oauth_login_challenge
-    WHERE id = ?
-      AND nonce_hash = ?
-      AND expires_at > NOW()
-    `,
-    [challengeId, hashNonce(nonce)],
-  );
-
-  if (result.affectedRows !== 1) {
-    throw new AuthError(
-      401,
-      "FACEBOOK_CHALLENGE_REJECTED",
-      "인증 요청이 만료되었거나 이미 사용되었습니다. 다시 로그인해주세요.",
-    );
-  }
-}
+//   if (result.affectedRows !== 1) {
+//     throw new AuthError(
+//       401,
+//       "FACEBOOK_CHALLENGE_REJECTED",
+//       "인증 요청이 만료되었거나 이미 사용되었습니다. 다시 로그인해주세요.",
+//     );
+//   }
+// }
 
 const facebookJwks = createRemoteJWKSet(
   new URL("https://limited.facebook.com/.well-known/oauth/openid/jwks/"),
@@ -131,7 +128,13 @@ export async function verifyFacebookLimitedLogin(
     );
   }
 
-  await consumeFacebookChallenge(challengeId, payload.nonce);
+  if (!(await consumeOAuthChallenge("facebook", challengeId, payload.nonce))) {
+    throw new AuthError(
+      401,
+      "FACEBOOK_CHALLENGE_REJECTED",
+      "Facebook 로그인 요청이 만료되었거나 이미 사용되었습니다. 다시 로그인해주세요.",
+    );
+  }
 
   return {
     subject: payload.sub,
